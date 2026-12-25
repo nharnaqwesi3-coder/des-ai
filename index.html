@@ -17,41 +17,77 @@ header h1{font-size:22px;letter-spacing:3px;color:#d4af37}
 .msg{max-width:85%;padding:11px 14px;border-radius:18px;line-height:1.5;font-size:15px;white-space:pre-wrap;word-wrap:break-word}
 .user{align-self:flex-end;background:linear-gradient(135deg,#d4af37,#b8860b);color:#000;border-bottom-right-radius:4px}
 .bot{align-self:flex-start;background:#161616;border:1px solid #333;border-bottom-left-radius:4px}
+.msg img{max-width:100%;border-radius:12px;display:block}
+#preview{display:none;padding:8px 16px;max-width:800px;width:100%;margin:0 auto}
+#preview img{height:60px;border-radius:10px;border:1px solid #d4af37}
 #bar{display:flex;gap:8px;padding:12px;max-width:800px;width:100%;margin:0 auto;align-items:center}
 #input{flex:1;padding:13px 16px;border-radius:24px;border:1px solid #444;background:#161616;color:#fff;font-size:16px;outline:none;min-width:0}
-.round{width:48px;height:48px;border:none;border-radius:50%;font-size:20px;flex-shrink:0}
+.round{width:46px;height:46px;border:none;border-radius:50%;font-size:19px;flex-shrink:0}
 #send{background:linear-gradient(135deg,#d4af37,#b8860b);color:#000}
-#mic{background:#161616;border:1px solid #d4af37}
+.tool{background:#161616;border:1px solid #d4af37}
 #mic.listening{background:#c0392b}
 </style>
 </head>
 <body>
 <header><h1>✦ DES AI</h1><button id="newchat">+ New chat</button></header>
-<div id="chat"><div class="msg bot">Hello! I'm DES AI. Type or tap the mic and talk to me.</div></div>
+<div id="chat"><div class="msg bot">Hello! I'm DES AI. Type, talk, attach a photo to edit it, or say "draw..." to create a design.</div></div>
+<div id="preview"><img id="thumb"></div>
 <div id="bar">
-<button id="mic" class="round">🎤</button>
+<button id="attach" class="round tool">📷</button>
+<button id="mic" class="round tool">🎤</button>
 <input id="input" placeholder="Message DES AI..." autocomplete="off">
 <button id="send" class="round">➤</button>
 </div>
+<input type="file" id="file" accept="image/*" hidden>
 <script>
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 const chat=document.getElementById('chat'),input=document.getElementById('input'),mic=document.getElementById('mic');
-let history=[];
+let history=[],attached=null;
 function add(text,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
+function addImg(src,cls){const d=document.createElement('div');d.className='msg '+cls;const i=document.createElement('img');i.src=src;d.appendChild(i);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
+document.getElementById('attach').onclick=()=>document.getElementById('file').click();
+document.getElementById('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{
+    const scale=Math.min(1,1024/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=img.width*scale;c.height=img.height*scale;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL('image/jpeg',0.85);
+    attached={data:url.split(',')[1],mime:'image/jpeg',url};
+    document.getElementById('thumb').src=url;
+    document.getElementById('preview').style.display='block';
+    input.placeholder='Tell me how to edit this photo...';input.focus();
+  };img.src=URL.createObjectURL(f);
+};
 async function send(){
-  const text=input.value.trim();if(!text)return;
-  input.value='';add(text,'user');history.push({role:'user',content:text});
-  const wait=add('Thinking...','bot');
-  try{
-    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})});
-    const d=await r.json();const reply=d.reply||d.error||'Error';
-    wait.textContent=reply;history.push({role:'assistant',content:reply});
-  }catch(e){wait.textContent='Error';}
+  const text=input.value.trim();if(!text&&!attached)return;
+  input.value='';input.placeholder='Message DES AI...';
+  if(attached)addImg(attached.url,'user');
+  if(text)add(text,'user');
+  const wantsImage=attached||/^(draw|create|design|make|generate|edit)\b.*\b(image|picture|photo|design|poster|logo|drawing)?/i.test(text)&&/^(draw|design|create an? (image|picture|poster|logo|design)|make an? (image|picture|poster|logo|design)|generate)/i.test(text);
+  if(wantsImage){
+    const wait=add('Creating your image... 🎨','bot');
+    try{
+      const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text||'Edit this image',image:attached?attached.data:null,mime:attached?attached.mime:null})});
+      const d=await r.json();
+      if(d.image){wait.remove();addImg(d.image,'bot');}
+      else wait.textContent=d.error||'Image failed';
+    }catch(e){wait.textContent='Error';}
+  }else{
+    history.push({role:'user',content:text});
+    const wait=add('Thinking...','bot');
+    try{
+      const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})});
+      const d=await r.json();const reply=d.reply||d.error||'Error';
+      wait.textContent=reply;history.push({role:'assistant',content:reply});
+    }catch(e){wait.textContent='Error';}
+  }
+  attached=null;document.getElementById('preview').style.display='none';
   chat.scrollTop=chat.scrollHeight;
 }
 document.getElementById('send').onclick=send;
 input.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
-document.getElementById('newchat').onclick=()=>{history=[];chat.innerHTML='';add("New chat started. Ask me anything.",'bot');};
+document.getElementById('newchat').onclick=()=>{history=[];chat.innerHTML='';add('New chat started. Ask me anything.','bot');};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
   const rec=new SR();rec.lang='en-GH';rec.interimResults=true;
