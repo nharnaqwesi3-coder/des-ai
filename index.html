@@ -62,7 +62,7 @@
     return k;
   }
   async function askGemini(q){
-    var url='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+getKey();
+    var url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+getKey();
     var body={
       systemInstruction:{parts:[{text:'You are DES AI, a friendly helpful assistant created by Desmond. Always call yourself DES AI. Answer briefly and clearly.'}]},
       contents:[{parts:[{text:q}]}]
