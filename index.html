@@ -40,7 +40,7 @@
       var inp=document.getElementById('inp');
       var voiceOn=true;
       var attached=null;
-      var history=[];
+      var convo=[];
       var voiceBtn=document.getElementById('voiceBtn');
       voiceBtn.onclick=function(){
         voiceOn=!voiceOn;
@@ -92,7 +92,7 @@
           payload['da'+'ta']=attached.b64;
           parts.push({inlineData:payload});
         }
-        var contents=history.concat([{role:'user',parts:parts}]);
+        var contents=convo.concat([{role:'user',parts:parts}]);
         var body={
           systemInstruction:{parts:[{text:'You are DES AI, a friendly helpful assistant created by Desmond. Always call yourself DES AI. Answer briefly and clearly.'}]},
           contents:contents
@@ -102,9 +102,9 @@
         if(j.error)return 'Error: '+j.error.message;
         if(!j.candidates)return 'Odd reply: '+JSON.stringify(j).substring(0,300);
         var t=j.candidates[0].content.parts[0].text;
-        history.push({role:'user',parts:[{text:q}]});
-        history.push({role:'model',parts:[{text:t}]});
-        if(history.length>20)history=history.slice(history.length-20);
+        convo.push({role:'user',parts:[{text:q}]});
+        convo.push({role:'model',parts:[{text:t}]});
+        if(convo.length>20)convo=convo.slice(convo.length-20);
         return t;
       }
       async function go(){
