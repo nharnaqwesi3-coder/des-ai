@@ -14,6 +14,7 @@
       .msg{margin:10px 0;padding:12px;border-radius:14px;max-width:85%;line-height:1.5;white-space:pre-wrap}
       .me{background:#d4af37;color:#111;margin-left:auto}
       .bot{background:#222}
+      .copyBtn{display:block;margin-top:8px;background:#333;color:#d4af37;border:1px solid #444;border-radius:14px;padding:5px 12px;font-size:13px}
       #bar{display:flex;gap:8px;padding:12px;border-top:1px solid #333}
       input{flex:1;padding:12px;border-radius:24px;border:1px solid #444;background:#222;color:#fff;font-size:16px;min-width:0}
       button{padding:12px 16px;border:0;border-radius:24px;background:#d4af37;font-weight:bold}
@@ -59,11 +60,50 @@
         speechSynthesis.cancel();
         speechSynthesis.speak(new SpeechSynthesisUtterance(t));
       }
-      function add(text,cls){
+      function add(text,cls,noCopy){
         var d=document.createElement('div');
         d.className='msg '+cls;
-        d.textContent=text;
+        var span=document.createElement('span');
+        span.textContent=text;
+        d.appendChild(span);
+        d._span=span;
+        if(cls==='bot'&&!noCopy){
+          var b=document.createElement('button');
+          b.className='copyBtn';
+          b.textContent='📋 Copy';
+          b.onclick=function(){
+            var txt=span.textContent;
+            function done(){
+              b.textContent='✓ Copied';
+              setTimeout(function(){b.textContent='📋 Copy';},1500);
+            }
+            if(navigator.clipboard&&navigator.clipboard.writeText){
+              navigator.clipboard.writeText(txt).then(done).catch(function(){fallback();});
+            }else{fallback();}
+            function fallback(){
+              var ta=document.createElement('textarea');
+              ta.value=txt;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              done();
+            }
+          };
+          d.appendChild(b);
+          d._copy=b;
+        }
         chat.appendChild(d);
+        chat.scrollTop=chat.scrollHeight;
+        return d;
+      }
+      function setBot(d,text){
+        d._span.textContent=text;
+        if(!d._copy){
+          var fresh=add(text,'bot');
+          chat.replaceChild(fresh,d);
+          return fresh;
+        }
         chat.scrollTop=chat.scrollHeight;
         return d;
       }
@@ -136,21 +176,21 @@
         }
         var low=q.toLowerCase();
         if(!attached&&(low.indexOf('draw')===0||low.indexOf('image')===0)){
-          var d=add('Drawing...','bot');
+          var d=add('Drawing...','bot',true);
           speak('Drawing that for you.');
           var pic=document.createElement('img');
           pic.src='https://image.pollinations.ai/prompt/'+encodeURIComponent(q)+'?width=1024&height=1024&nologo=true';
-          pic.onload=function(){d.textContent='';d.appendChild(pic);chat.scrollTop=chat.scrollHeight;};
-          pic.onerror=function(){d.textContent='Image failed, try again.';};
+          pic.onload=function(){d.innerHTML='';d.appendChild(pic);chat.scrollTop=chat.scrollHeight;};
+          pic.onerror=function(){setBot(d,'Image failed, try again.');};
           return;
         }
-        var wait=add('Thinking...','bot');
+        var wait=add('Thinking...','bot',true);
         try{
           var t=await askGemini(q);
-          wait.textContent=t;
+          setBot(wait,t);
           speak(t);
         }catch(e){
-          wait.textContent='Failed: '+e.message;
+          setBot(wait,'Failed: '+e.message);
         }
         attached=null;
         fileInp.value='';
