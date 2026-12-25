@@ -100,6 +100,7 @@
         var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         var j=await r.json();
         if(j.error)return 'Error: '+j.error.message;
+        if(!j.candidates)return 'Odd reply: '+JSON.stringify(j).substring(0,300);
         var t=j.candidates[0].content.parts[0].text;
         history.push({role:'user',parts:[{text:q}]});
         history.push({role:'model',parts:[{text:t}]});
@@ -134,7 +135,7 @@
           wait.textContent=t;
           speak(t);
         }catch(e){
-          wait.textContent='Network error, try again.';
+          wait.textContent='Failed: '+e.message;
         }
         attached=null;
         fileInp.value='';
