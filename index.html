@@ -16,24 +16,30 @@
       #bar{display:flex;gap:8px;padding:12px;border-top:1px solid #333}
       input{flex:1;padding:12px;border-radius:24px;border:1px solid #444;background:#222;color:#fff;font-size:16px;min-width:0}
       button{padding:12px 16px;border:0;border-radius:24px;background:#d4af37;font-weight:bold}
-      #micBtn{background:#222;border:1px solid #444;font-size:18px}
+      #micBtn,#attachBtn{background:#222;border:1px solid #444;font-size:18px;padding:12px 14px}
       img{max-width:100%;border-radius:12px}
+      #preview{display:none;padding:8px 16px}
+      #preview img{height:70px;border:2px solid #d4af37}
       </style>
       </head>
       <body>
       <header><h1>✦ DES AI ✦</h1><button id="voiceBtn">🔊</button></header>
       <div id="chat">
-      <div class="msg bot">Hello! I'm DES AI. Ask me anything, tap 🎤 to talk, or say "draw a ..." for an image.</div>
+      <div class="msg bot">Hello! I'm DES AI. Ask me anything, tap 🎤 to talk, 📎 to send a photo, or say "draw a ..." for an image.</div>
       </div>
+      <div id="preview"><img id="previewImg"></div>
       <div id="bar">
+      <button id="attachBtn">📎</button>
       <button id="micBtn">🎤</button>
       <input id="inp" placeholder="Message DES AI...">
       <button id="send">Send</button>
       </div>
+      <input type="file" id="fileInp" accept="image/*" style="display:none">
       <script>
       var chat=document.getElementById('chat');
       var inp=document.getElementById('inp');
       var voiceOn=true;
+      var attached=null;
       var voiceBtn=document.getElementById('voiceBtn');
       voiceBtn.onclick=function(){
         voiceOn=!voiceOn;
@@ -61,11 +67,29 @@
         }
         return k;
       }
+      var fileInp=document.getElementById('fileInp');
+      document.getElementById('attachBtn').onclick=function(){fileInp.click();};
+      fileInp.onchange=function(){
+        var f=fileInp.files[0];
+        if(!f)return;
+        var reader=new FileReader();
+        reader.onload=function(){
+          var result=reader.result;
+          var comma=result.indexOf(',');
+          attached={mime:f.type,data:result.substring(comma+1),url:result};
+          document.getElementById('previewImg').src=result;
+          document.getElementById('preview').style.display='block';
+          inp.placeholder='Ask about this photo...';
+        };
+        reader.readAsDataURL(f);
+      };
       async function askGemini(q){
         var url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+getKey();
+        var parts=[{text:q}];
+        if(attached)parts.push({inlineData:{mimeType:attached.mime,data:attached.data}});
         var body={
           systemInstruction:{parts:[{text:'You are DES AI, a friendly helpful assistant created by Desmond. Always call yourself DES AI. Answer briefly and clearly.'}]},
-          contents:[{parts:[{text:q}]}]
+          contents:[{parts:parts}]
         };
         var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         var j=await r.json();
@@ -74,46 +98,10 @@
       }
       async function go(){
         var q=inp.value.trim();
+        if(!q&&attached)q='Describe this photo.';
         if(!q)return;
         inp.value='';
-        add(q,'me');
-        var low=q.toLowerCase();
-        if(low.indexOf('draw')===0||low.indexOf('image')===0){
-          var d=add('Drawing...','bot');
-          speak('Drawing that for you.');
+        var mine=add(q,'me');
+        if(attached){
           var im=document.createElement('img');
-          im.src='https://image.pollinations.ai/prompt/'+encodeURIComponent(q)+'?width=1024&height=1024&nologo=true';
-          im.onload=function(){d.textContent='';d.appendChild(im);chat.scrollTop=chat.scrollHeight;};
-          im.onerror=function(){d.textContent='Image failed, try again.';};
-          return;
-        }
-        var wait=add('Thinking...','bot');
-        try{
-          var t=await askGemini(q);
-          wait.textContent=t;
-          speak(t);
-        }catch(e){
-          wait.textContent='Network error, try again.';
-        }
-        chat.scrollTop=chat.scrollHeight;
-      }
-      document.getElementById('send').onclick=go;
-      inp.onkeydown=function(e){if(e.key==='Enter')go();};
-      var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-      document.getElementById('micBtn').onclick=function(){
-        if(!SR){add('Voice input is not supported in this browser.','bot');return;}
-        var rec=new SR();
-        rec.lang='en-US';
-        inp.placeholder='Listening... speak now';
-        rec.onresult=function(e){
-          inp.value=e.results[0][0].transcript;
-          inp.placeholder='Message DES AI...';
-          go();
-        };
-        rec.onerror=function(){inp.placeholder='Message DES AI...';};
-        rec.onend=function(){inp.placeholder='Message DES AI...';};
-        rec.start();
-      };
-      </script>
-      </body>
-      </html>
+          im.src=
