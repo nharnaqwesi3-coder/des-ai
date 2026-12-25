@@ -1,112 +1,68 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#000000">
-<link rel="manifest" href="/manifest.json">
-<link rel="icon" href="/icon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DES AI</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
-body{background:#0a0a0a;color:#f5eeda;height:100dvh;display:flex;flex-direction:column}
-header{padding:14px 16px;background:#000;border-bottom:1px solid #d4af37;display:flex;align-items:center;justify-content:space-between}
-header h1{font-size:22px;letter-spacing:3px;color:#d4af37}
-.hbtn{background:none;border:1px solid #d4af37;color:#d4af37;border-radius:20px;padding:7px 12px;font-size:13px}
-#chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;max-width:800px;width:100%;margin:0 auto}
-.msg{max-width:85%;padding:11px 14px;border-radius:18px;line-height:1.5;font-size:15px;white-space:pre-wrap;word-wrap:break-word}
-.user{align-self:flex-end;background:linear-gradient(135deg,#d4af37,#b8860b);color:#000;border-bottom-right-radius:4px}
-.bot{align-self:flex-start;background:#161616;border:1px solid #333;border-bottom-left-radius:4px}
-.msg img{max-width:100%;border-radius:12px;display:block}
-.dl{display:inline-block;margin-top:8px;background:#d4af37;color:#000;padding:8px 16px;border-radius:20px;text-decoration:none;font-size:13px;font-weight:bold}
-#preview{display:none;padding:8px 16px;max-width:800px;width:100%;margin:0 auto}
-#preview img{height:60px;border-radius:10px;border:1px solid #d4af37}
-#bar{display:flex;gap:8px;padding:12px;max-width:800px;width:100%;margin:0 auto;align-items:center}
-#input{flex:1;padding:13px 16px;border-radius:24px;border:1px solid #444;background:#161616;color:#fff;font-size:16px;outline:none;min-width:0}
-.round{width:46px;height:46px;border:none;border-radius:50%;font-size:19px;flex-shrink:0}
-#send{background:linear-gradient(135deg,#d4af37,#b8860b);color:#000}
-.tool{background:#161616;border:1px solid #d4af37}
-#mic.listening{background:#c0392b}
+body{margin:0;background:#111;color:#f5eeda;font-family:sans-serif;display:flex;flex-direction:column;height:100dvh}
+header{padding:14px;text-align:center;border-bottom:1px solid #333}
+h1{margin:0;color:#d4af37;font-size:22px}
+#chat{flex:1;overflow-y:auto;padding:16px}
+.msg{margin:10px 0;padding:12px;border-radius:14px;max-width:85%;line-height:1.5;white-space:pre-wrap}
+.me{background:#d4af37;color:#111;margin-left:auto}
+.bot{background:#222}
+#bar{display:flex;gap:8px;padding:12px;border-top:1px solid #333}
+input{flex:1;padding:12px;border-radius:24px;border:1px solid #444;background:#222;color:#fff;font-size:16px}
+button{padding:12px 18px;border:0;border-radius:24px;background:#d4af37;font-weight:bold}
+img{max-width:100%;border-radius:12px}
 </style>
 </head>
 <body>
-<header><h1>✦ DES AI</h1><div><button id="voice" class="hbtn">🔇 Voice</button> <button id="newchat" class="hbtn">+ New</button></div></header>
-<div id="chat"></div>
-<div id="preview"><img id="thumb"></div>
-<div id="bar">
-<button id="attach" class="round tool">📷</button>
-<button id="mic" class="round tool">🎤</button>
-<input id="input" placeholder="Message DES AI..." autocomplete="off">
-<button id="send" class="round">➤</button>
+<header><h1>✦ DES AI ✦</h1></header>
+<div id="chat">
+<div class="msg bot">Hello! I'm DES AI. Ask me anything, or say "draw a ..." and I'll make an image.</div>
 </div>
-<input type="file" id="file" accept="image/*" hidden>
+<div id="bar">
+<input id="inp" placeholder="Message DES AI...">
+<button id="send">Send</button>
+</div>
 <script>
-if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
-const chat=document.getElementById('chat'),input=document.getElementById('input'),mic=document.getElementById('mic');
-function load(k){try{return JSON.parse(localStorage.getItem(k)||'[]');}catch(e){return[];}}
-let history=load('des2_history'),saved=load('des2_msgs'),attached=null;
-let speakOn=localStorage.getItem('des2_voice')==='1';
-function fmt(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');}
-const voiceBtn=document.getElementById('voice');
-function voiceLabel(){voiceBtn.textContent=speakOn?'🔊 Voice':'🔇 Voice';}
-voiceLabel();
-voiceBtn.onclick=()=>{speakOn=!speakOn;localStorage.setItem('des2_voice',speakOn?'1':'0');voiceLabel();if(!speakOn)speechSynthesis.cancel();else speak('Voice on.');};
-function speak(t){if(!speakOn)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[*#]/g,''));u.lang='en-GH';speechSynthesis.speak(u);}catch(e){}}
-function save(){try{localStorage.setItem('des2_history',JSON.stringify(history.slice(-20)));localStorage.setItem('des2_msgs',JSON.stringify(saved.slice(-40)));}catch(e){}}
-function add(text,cls,record=true){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=fmt(text);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;if(record){saved.push({t:text,c:cls});save();}return d;}
-function addImg(src,cls){const d=document.createElement('div');d.className='msg '+cls;const i=document.createElement('img');i.src=src;d.appendChild(i);if(cls==='bot'){const a=document.createElement('a');a.href=src;a.download='des-ai-design.jpg';a.className='dl';a.textContent='⬇ Download';d.appendChild(a);}chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
-if(saved.length)saved.forEach(m=>add(m.t,m.c,false));
-else add("Hello! I'm DES AI. Type, talk, attach a photo, or say \"draw...\" to create a design.",'bot');
-document.getElementById('attach').onclick=()=>document.getElementById('file').click();
-document.getElementById('file').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  const img=new Image();img.onload=()=>{
-    const scale=Math.min(1,1024/Math.max(img.width,img.height));
-    const c=document.createElement('canvas');c.width=img.width*scale;c.height=img.height*scale;
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    const url=c.toDataURL('image/jpeg',0.85);
-    attached={data:url.split(',[STRIPPED]
-    document.getElementById('thumb').src=url;
-    document.getElementById('preview').style.display='block';
-    input.placeholder='Tell me how to edit this photo...';input.focus();
-  };img.src=URL.createObjectURL(f);
-};
-async function send(){
-  const text=input.value.trim();if(!text&&!attached)return;
-  input.value='';input.placeholder='Message DES AI...';
-  if(attached)addImg(attached.url,'user');
-  if(text)add(text,'user');
-  const wantsImage=attached||/^(draw|design|generate|create an? (image|picture|poster|logo|design)|make an? (image|picture|poster|logo|design))/i.test(text);
-  if(wantsImage){
-    const wait=add('Creating your image... 🎨','bot',false);
-    try{
-      const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text||'Edit this image',image:attached?attached.data:null,[STRIPPED]
-      const d=await r.json();
-      if(d.image){wait.remove();addImg(d.image,'bot');add('🎨 Design created (download it to keep it)','bot');speak('Your design is ready.');}
-      else wait.textContent=d.error||'Image failed';
-    }catch(e){wait.textContent='Error';}
-  }else{
-    history.push({role:'user',content:text});
-    const wait=add('Thinking...','bot',false);
-    try{
-      const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history.slice(-20)})});
-      const d=await r.json();const reply=d.reply||d.error||'Error';
-      wait.innerHTML=fmt(reply);saved.push({t:reply,c:'bot'});history.push({role:'assistant',content:reply});save();speak(reply);
-    }catch(e){wait.textContent='Error';}
+var chat=document.getElementById('chat');
+var inp=document.getElementById('inp');
+function add(text,cls){
+  var d=document.createElement('div');
+  d.className='msg '+cls;
+  d.textContent=text;
+  chat.appendChild(d);
+  chat.scrollTop=chat.scrollHeight;
+  return d;
+}
+async function go(){
+  var q=inp.value.trim();
+  if(!q)return;
+  inp.value='';
+  add(q,'me');
+  var low=q.toLowerCase();
+  if(low.indexOf('draw')===0||low.indexOf('image')===0){
+    var d=add('Drawing...','bot');
+    var im=document.createElement('img');
+    im.src='https://image.pollinations.ai/prompt/'+encodeURIComponent(q)+'?width=1024&height=1024&nologo=true';
+    im.onload=function(){d.textContent='';d.appendChild(im);chat.scrollTop=chat.scrollHeight;};
+    im.onerror=function(){d.textContent='Image failed, try again.';};
+    return;
   }
-  attached=null;document.getElementById('preview').style.display='none';
+  var wait=add('Thinking...','bot');
+  try{
+    var r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('You are DES AI, a helpful assistant. Answer briefly. User: '+q));
+    wait.textContent=await r.text();
+  }catch(e){
+    wait.textContent='Network error, try again.';
+  }
   chat.scrollTop=chat.scrollHeight;
 }
-document.getElementById('send').onclick=send;
-input.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
-document.getElementById('newchat').onclick=()=>{history=[];saved=[];save();chat.innerHTML='';try{speechSynthesis.cancel();}catch(e){}add('New chat started. Ask me anything.','bot');};
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SR){
-  const rec=new SR();rec.lang='en-GH';rec.interimResults=true;
-  rec.onresult=e=>{input.value=[...e.results].map(r=>r[0].transcript).join('');};
-  rec.onend=()=>{mic.classList.remove('listening');if(input.value.trim())send();};
-  mic.onclick=()=>{try{speechSynthesis.cancel();}catch(e){}mic.classList.add('listening');input.value='';rec.start();};
-}else{mic.onclick=()=>alert('Voice not supported here, open in Chrome');}
+document.getElementById('send').onclick=go;
+inp.onkeydown=function(e){if(e.key==='Enter')go();};
 </script>
 </body>
 </html>
