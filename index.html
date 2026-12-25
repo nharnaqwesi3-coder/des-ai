@@ -43,19 +43,19 @@ header h1{font-size:22px;letter-spacing:3px;color:#d4af37}
 <script>
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 const chat=document.getElementById('chat'),input=document.getElementById('input'),mic=document.getElementById('mic');
-let history=JSON.parse(localStorage.getItem('des_history')||'[]');
-let saved=JSON.parse(localStorage.getItem('des_msgs')||'[]');
-let attached=null,speakOn=localStorage.getItem('des_voice')==='1';
-function fmt(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/^#{1,3} (.+)$/gm,'<b>$1</b>');}
+function load(k){try{return JSON.parse(localStorage.getItem(k)||'[]');}catch(e){return[];}}
+let history=load('des2_history'),saved=load('des2_msgs'),attached=null;
+let speakOn=localStorage.getItem('des2_voice')==='1';
+function fmt(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');}
 const voiceBtn=document.getElementById('voice');
 function voiceLabel(){voiceBtn.textContent=speakOn?'🔊 Voice':'🔇 Voice';}
 voiceLabel();
-voiceBtn.onclick=()=>{speakOn=!speakOn;localStorage.setItem('des_voice',speakOn?'1':'0');voiceLabel();if(!speakOn)speechSynthesis.cancel();else speak('Voice on. I will read my replies.');};
-function speak(t){if(!speakOn)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[*#]/g,''));u.lang='en-GH';speechSynthesis.speak(u);}
-function save(){try{localStorage.setItem('des_history',JSON.stringify(history));localStorage.setItem('des_msgs',JSON.stringify(saved.slice(-50)));}catch(e){}}
+voiceBtn.onclick=()=>{speakOn=!speakOn;localStorage.setItem('des2_voice',speakOn?'1':'0');voiceLabel();if(!speakOn)speechSynthesis.cancel();else speak('Voice on.');};
+function speak(t){if(!speakOn)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[*#]/g,''));u.lang='en-GH';speechSynthesis.speak(u);}catch(e){}}
+function save(){try{localStorage.setItem('des2_history',JSON.stringify(history.slice(-20)));localStorage.setItem('des2_msgs',JSON.stringify(saved.slice(-40)));}catch(e){}}
 function add(text,cls,record=true){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=fmt(text);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;if(record){saved.push({t:text,c:cls});save();}return d;}
-function addImg(src,cls,record=true){const d=document.createElement('div');d.className='msg '+cls;const i=document.createElement('img');i.src=src;d.appendChild(i);if(cls==='bot'){const a=document.createElement('a');a.href=src;a.download='des-ai-design.jpg';a.className='dl';a.textContent='⬇ Download';d.appendChild(a);}chat.appendChild(d);chat.scrollTop=chat.scrollHeight;if(record&&src.length<400000){saved.push({img:src,c:cls});save();}return d;}
-if(saved.length){saved.forEach(m=>{if(m.img)addImg(m.img,m.c,false);else add(m.t,m.c,false);});}
+function addImg(src,cls){const d=document.createElement('div');d.className='msg '+cls;const i=document.createElement('img');i.src=src;d.appendChild(i);if(cls==='bot'){const a=document.createElement('a');a.href=src;a.download='des-ai-design.jpg';a.className='dl';a.textContent='⬇ Download';d.appendChild(a);}chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
+if(saved.length)saved.forEach(m=>add(m.t,m.c,false));
 else add("Hello! I'm DES AI. Type, talk, attach a photo, or say \"draw...\" to create a design.",'bot');
 document.getElementById('attach').onclick=()=>document.getElementById('file').click();
 document.getElementById('file').onchange=e=>{
@@ -74,7 +74,7 @@ document.getElementById('file').onchange=e=>{
 async function send(){
   const text=input.value.trim();if(!text&&!attached)return;
   input.value='';input.placeholder='Message DES AI...';
-  if(attached)addImg(attached.url,'user',false);
+  if(attached)addImg(attached.url,'user');
   if(text)add(text,'user');
   const wantsImage=attached||/^(draw|design|generate|create an? (image|picture|poster|logo|design)|make an? (image|picture|poster|logo|design))/i.test(text);
   if(wantsImage){
@@ -82,7 +82,7 @@ async function send(){
     try{
       const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text||'Edit this image',image:attached?attached.data:null,[STRIPPED]
       const d=await r.json();
-      if(d.image){wait.remove();addImg(d.image,'bot');speak('Your design is ready.');}
+      if(d.image){wait.remove();addImg(d.image,'bot');add('🎨 Design created (download it to keep it)','bot');speak('Your design is ready.');}
       else wait.textContent=d.error||'Image failed';
     }catch(e){wait.textContent='Error';}
   }else{
@@ -99,13 +99,13 @@ async function send(){
 }
 document.getElementById('send').onclick=send;
 input.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
-document.getElementById('newchat').onclick=()=>{history=[];saved=[];save();chat.innerHTML='';speechSynthesis.cancel();add('New chat started. Ask me anything.','bot');};
+document.getElementById('newchat').onclick=()=>{history=[];saved=[];save();chat.innerHTML='';try{speechSynthesis.cancel();}catch(e){}add('New chat started. Ask me anything.','bot');};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
   const rec=new SR();rec.lang='en-GH';rec.interimResults=true;
   rec.onresult=e=>{input.value=[...e.results].map(r=>r[0].transcript).join('');};
   rec.onend=()=>{mic.classList.remove('listening');if(input.value.trim())send();};
-  mic.onclick=()=>{speechSynthesis.cancel();mic.classList.add('listening');input.value='';rec.start();};
+  mic.onclick=()=>{try{speechSynthesis.cancel();}catch(e){}mic.classList.add('listening');input.value='';rec.start();};
 }else{mic.onclick=()=>alert('Voice not supported here, open in Chrome');}
 </script>
 </body>
