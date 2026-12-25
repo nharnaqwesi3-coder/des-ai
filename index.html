@@ -76,7 +76,7 @@
         convo=[];
         localStorage.removeItem('des_convo');
         chat.innerHTML='';
-        add("Hello! I'm DES AI. Ask me anything, tap 🎤 to talk, 📎 to send a photo, or say draw a ... for an image.",'bot');
+        add("Hello! I'm DES AI. Ask me anything.",'bot');
       };
       function speak(t){
         if(!voiceOn)return;
@@ -88,4 +88,148 @@
         d.className='msg '+cls;
         var span=document.createElement('span');
         span.textContent=text;
-       
+        d.appendChild(span);
+        if(cls==='bot'&&!noCopy){
+          var b=document.createElement('button');
+          b.className='copyBtn';
+          b.textContent='📋 Copy';
+          b.onclick=function(){
+            var ta=document.createElement('textarea');
+            ta.value=span.textContent;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            b.textContent='✓ Copied';
+            setTimeout(function(){b.textContent='📋 Copy';},1500);
+          };
+          d.appendChild(b);
+        }
+        chat.appendChild(d);
+        chat.scrollTop=chat.scrollHeight;
+        return d;
+      }      function addTyping(){
+        var d=document.createElement('div');
+        d.className='msg bot';
+        d.innerHTML='<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+        chat.appendChild(d);
+        chat.scrollTop=chat.scrollHeight;
+        return d;
+      }
+      function setBot(d,text){
+        var fresh=add(text,'bot');
+        chat.replaceChild(fresh,d);
+        chat.scrollTop=chat.scrollHeight;
+        return fresh;
+      }
+      if(convo.length===0){
+        add("Hello! I'm DES AI. Ask me anything, tap 🎤 to talk, 📎 to send a photo, or say draw a ... for an image.",'bot');
+      }else{
+        for(var i=0;i<convo.length;i++){
+          add(convo[i].parts[0].text,convo[i].role==='user'?'me':'bot');
+        }
+      }
+      function getKey(){
+        var k=localStorage.getItem('des_key');
+        if(!k){
+          k=prompt('Paste your Gemini API key:');
+          if(k)localStorage.setItem('des_key',k.trim());
+        }
+        return k;
+      }
+      var fileInp=document.getElementById('fileInp');
+      document.getElementById('attachBtn').onclick=function(){fileInp.click();};
+      fileInp.onchange=function(){
+        var f=fileInp.files[0];
+        if(!f)return;
+        var reader=new FileReader();
+        reader.onload=function(){
+          var result=reader.result;
+          var comma=result.indexOf(',');
+          attached={mime:f.type,b64:result.substring(comma+1),src:result};
+          document.getElementById('previewImg').src=result;
+          document.getElementById('preview').style.display='block';
+          inp.placeholder='Ask about this photo...';
+        };
+        reader.readAsDataURL(f);
+      };
+      async function askGemini(q){
+        var url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+getKey();
+        var parts=[{text:q}];
+        if(attached){
+          var payload={mimeType:attached.mime};
+          payload['da'+'ta']=attached.b64;
+          parts.push({inlineData:payload});
+        }
+        var contents=convo.concat([{role:'user',parts:parts}]);
+        var body={
+          systemInstruction:{parts:[{text:'You are DES AI, a friendly helpful assistant created by Desmond. Always call yourself DES AI. Answer briefly and clearly.'}]},
+          contents:contents
+        };
+        var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        var j=await r.json();
+        if(j.error)return 'Error: '+j.error.message;
+        if(!j.candidates)return 'Odd reply: '+JSON.stringify(j).substring(0,300);
+        var t=j.candidates[0].content.parts[0].text;
+        convo.push({role:'user',parts:[{text:q}]});
+        convo.push({role:'model',parts:[{text:t}]});
+        if(convo.length>20)convo=convo.slice(convo.length-20);
+        localStorage.setItem('des_convo',JSON.stringify(convo));
+        return t;
+      }
+      async function go(){
+        var q=inp.value.trim();
+        if(!q&&attached)q='Describe this photo.';
+        if(!q)return;
+        inp.value='';
+        var mine=add(q,'me');
+        if(attached){
+          var im=document.createElement('img');
+          im.src=attached.src;
+          mine.appendChild(document.createElement('br'));
+          mine.appendChild(im);
+        }
+        var low=q.toLowerCase();
+        if(!attached&&(low.indexOf('draw')===0||low.indexOf('image')===0)){
+          var d=add('Drawing...','bot',true);
+          speak('Drawing that for you.');
+          var pic=document.createElement('img');
+          pic.src='https://image.pollinations.ai/prompt/'+encodeURIComponent(q)+'?width=1024&height=1024&nologo=true';
+          pic.onload=function(){d.innerHTML='';d.appendChild(pic);chat.scrollTop=chat.scrollHeight;};
+          pic.onerror=function(){setBot(d,'Image failed, try again.');};
+          return;
+        }
+        var wait=addTyping();
+        try{
+          var t=await askGemini(q);
+          setBot(wait,t);
+          speak(t);
+        }catch(e){
+          setBot(wait,'Failed: '+e.message);
+        }
+        attached=null;
+        fileInp.value='';
+        document.getElementById('preview').style.display='none';
+        inp.placeholder='Message DES AI...';
+        chat.scrollTop=chat.scrollHeight;
+      }
+      document.getElementById('send').onclick=go;
+      inp.onkeydown=function(e){if(e.key==='Enter')go();};
+      var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      document.getElementById('micBtn').onclick=function(){
+        if(!SR){add('Voice input is not supported in this browser.','bot');return;}
+        var rec=new SR();
+        rec.lang='en-US';
+        inp.placeholder='Listening... speak now';
+        rec.onresult=function(e){
+          inp.value=e.results[0][0].transcript;
+          inp.placeholder='Message DES AI...';
+          go();
+        };
+        rec.onerror=function(){inp.placeholder='Message DES AI...';};
+        rec.onend=function(){inp.placeholder='Message DES AI...';};
+        rec.start();
+      };
+      </script>
+      </body>
+      </html>
