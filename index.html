@@ -15,6 +15,10 @@
       .me{background:#d4af37;color:#111;margin-left:auto}
       .bot{background:#222}
       .copyBtn{display:block;margin-top:8px;background:#333;color:#d4af37;border:1px solid #444;border-radius:14px;padding:5px 12px;font-size:13px}
+      .dot{display:inline-block;width:9px;height:9px;margin:4px 3px;border-radius:50%;background:#d4af37;animation:blink 1.2s infinite}
+      .dot:nth-child(2){animation-delay:.2s}
+      .dot:nth-child(3){animation-delay:.4s}
+      @keyframes blink{0%,80%,100%{opacity:.2;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
       #bar{display:flex;gap:8px;padding:12px;border-top:1px solid #333}
       input{flex:1;padding:12px;border-radius:24px;border:1px solid #444;background:#222;color:#fff;font-size:16px;min-width:0}
       button{padding:12px 16px;border:0;border-radius:24px;background:#d4af37;font-weight:bold}
@@ -97,15 +101,19 @@
         chat.scrollTop=chat.scrollHeight;
         return d;
       }
-      function setBot(d,text){
-        d._span.textContent=text;
-        if(!d._copy){
-          var fresh=add(text,'bot');
-          chat.replaceChild(fresh,d);
-          return fresh;
-        }
+      function addTyping(){
+        var d=document.createElement('div');
+        d.className='msg bot';
+        d.innerHTML='<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+        chat.appendChild(d);
         chat.scrollTop=chat.scrollHeight;
         return d;
+      }
+      function setBot(d,text){
+        var fresh=add(text,'bot');
+        chat.replaceChild(fresh,d);
+        chat.scrollTop=chat.scrollHeight;
+        return fresh;
       }
       if(convo.length===0){
         add("Hello! I'm DES AI. Ask me anything, tap 🎤 to talk, 📎 to send a photo, or say draw a ... for an image.",'bot');
@@ -184,7 +192,7 @@
           pic.onerror=function(){setBot(d,'Image failed, try again.');};
           return;
         }
-        var wait=add('Thinking...','bot',true);
+        var wait=addTyping();
         try{
           var t=await askGemini(q);
           setBot(wait,t);
