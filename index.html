@@ -10,8 +10,82 @@
       h1{margin:0;color:#d4af37;font-size:22px}
       #voiceBtn{position:absolute;right:12px;top:12px;background:#222;border:1px solid #444;border-radius:50%;width:40px;height:40px;font-size:18px}
       #clearBtn{position:absolute;left:12px;top:12px;background:#222;border:1px solid #444;border-radius:50%;width:40px;height:40px;font-size:18px}
+      #themeBtn{position:absolute;left:60px;top:12px;background:#222;border:1px solid #444;border-radius:50%;width:40px;height:40px;font-size:18px}
       #chat{flex:1;overflow-y:auto;padding:16px}
       .msg{margin:10px 0;padding:12px;border-radius:14px;max-width:85%;line-height:1.5;white-space:pre-wrap}
       .me{background:#d4af37;color:#111;margin-left:auto}
       .bot{background:#222}
-      .copyBtn{display:block;margin-top:8px;background:#333;color:#d4af37;border:1px solid #444;border-radius:14px;padding:5px 12px;font-size:13px
+      .copyBtn{display:block;margin-top:8px;background:#333;color:#d4af37;border:1px solid #444;border-radius:14px;padding:5px 12px;font-size:13px}
+      .dot{display:inline-block;width:9px;height:9px;margin:4px 3px;border-radius:50%;background:#d4af37;animation:blink 1.2s infinite}
+      .dot:nth-child(2){animation-delay:.2s}
+      .dot:nth-child(3){animation-delay:.4s}
+      @keyframes blink{0%,80%,100%{opacity:.2;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+      #bar{display:flex;gap:8px;padding:12px;border-top:1px solid #333}
+      input{flex:1;padding:12px;border-radius:24px;border:1px solid #444;background:#222;color:#fff;font-size:16px;min-width:0}
+      button{padding:12px 16px;border:0;border-radius:24px;background:#d4af37;font-weight:bold}
+      #micBtn,#attachBtn{background:#222;border:1px solid #444;font-size:18px;padding:12px 14px}
+      img{max-width:100%;border-radius:12px}
+      #preview{display:none;padding:8px 16px}
+      #preview img{height:70px;border:2px solid #d4af37}
+      body.light{background:#f7f2e3;color:#222}
+      body.light header{border-bottom:1px solid #ddd}
+      body.light h1{color:#a8842a}
+      body.light .bot{background:#fff;border:1px solid #e3d9bd}
+      body.light #bar{border-top:1px solid #ddd}
+      body.light input{background:#fff;color:#222;border:1px solid #ccc}
+      body.light #voiceBtn,body.light #clearBtn,body.light #themeBtn,body.light #micBtn,body.light #attachBtn{background:#fff;border:1px solid #ccc}
+      body.light .copyBtn{background:#f7f2e3;border:1px solid #ddd;color:#a8842a}
+      </style>
+      </head>
+      <body>
+      <header><button id="clearBtn">🗑</button><button id="themeBtn">☀️</button><h1>✦ DES AI ✦</h1><button id="voiceBtn">🔊</button></header>
+      <div id="chat"></div>
+      <div id="preview"><img id="previewImg"></div>
+      <div id="bar">
+      <button id="attachBtn">📎</button>
+      <button id="micBtn">🎤</button>
+      <input id="inp" placeholder="Message DES AI...">
+      <button id="send">Send</button>
+      </div>
+      <input type="file" id="fileInp" accept="image/*" style="display:none">
+      <script>
+      var chat=document.getElementById('chat');
+      var inp=document.getElementById('inp');
+      var voiceOn=true;
+      var attached=null;
+      var convo=[];
+      try{convo=JSON.parse(localStorage.getItem('des_convo')||'[]');}catch(e){convo=[];}
+      var themeBtn=document.getElementById('themeBtn');
+      function applyTheme(light){
+        document.body.className=light?'light':'';
+        themeBtn.textContent=light?'🌙':'☀️';
+        localStorage.setItem('des_theme',light?'light':'dark');
+      }
+      applyTheme(localStorage.getItem('des_theme')==='light');
+      themeBtn.onclick=function(){
+        applyTheme(document.body.className!=='light');
+      };
+      var voiceBtn=document.getElementById('voiceBtn');
+      voiceBtn.onclick=function(){
+        voiceOn=!voiceOn;
+        voiceBtn.textContent=voiceOn?'🔊':'🔇';
+        if(!voiceOn)speechSynthesis.cancel();
+      };
+      document.getElementById('clearBtn').onclick=function(){
+        if(!confirm('Clear this chat?'))return;
+        convo=[];
+        localStorage.removeItem('des_convo');
+        chat.innerHTML='';
+        add("Hello! I'm DES AI. Ask me anything, tap 🎤 to talk, 📎 to send a photo, or say draw a ... for an image.",'bot');
+      };
+      function speak(t){
+        if(!voiceOn)return;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(t));
+      }
+      function add(text,cls,noCopy){
+        var d=document.createElement('div');
+        d.className='msg '+cls;
+        var span=document.createElement('span');
+        span.textContent=text;
+       
