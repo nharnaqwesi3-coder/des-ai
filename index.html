@@ -43,9 +43,7 @@
   function speak(t){
     if(!voiceOn)return;
     speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(t);
-    u.rate=1;
-    speechSynthesis.speak(u);
+    speechSynthesis.speak(new SpeechSynthesisUtterance(t));
   }
   function add(text,cls){
     var d=document.createElement('div');
@@ -54,6 +52,25 @@
     chat.appendChild(d);
     chat.scrollTop=chat.scrollHeight;
     return d;
+  }
+  function getKey(){
+    var k=localStorage.getItem('des_key');
+    if(!k){
+      k=prompt('Paste your Gemini API key:');
+      if(k)localStorage.setItem('des_key',k.trim());
+    }
+    return k;
+  }
+  async function askGemini(q){
+    var url='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+getKey();
+    var body={
+      systemInstruction:{parts:[{text:'You are DES AI, a friendly helpful assistant created by Desmond. Always call yourself DES AI. Answer briefly and clearly.'}]},
+      contents:[{parts:[{text:q}]}]
+    };
+    var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var j=await r.json();
+    if(j.error)return 'Error: '+j.error.message;
+    return j.candidates[0].content.parts[0].text;
   }
   async function go(){
     var q=inp.value.trim();
@@ -72,8 +89,7 @@
     }
     var wait=add('Thinking...','bot');
     try{
-      var r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('You are DES AI, a helpful assistant. Answer briefly. User: '+q));
-      var t=await r.text();
+      var t=await askGemini(q);
       wait.textContent=t;
       speak(t);
     }catch(e){
